@@ -1,0 +1,6 @@
+#!/bin/sh
+# Start Quisk with a dark GTK theme so native controls (sliders, text entry,
+# menus, tabs) match the quisk-ui theme.  Runs the same way as `uv run quisk`
+# from the home directory.
+cd "$HOME" || exit 1
+GTK_THEME="${GTK_THEME:-Adwaita:dark}" exec uv run quisk "$@"

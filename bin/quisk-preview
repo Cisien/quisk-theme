@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run a throwaway Quisk with the theme and fake signals; no radio needed.
+#   bin/quisk-preview                 interactive window
+#   bin/quisk-preview shot.png        screenshot after a few seconds, then exit
+# Env: QUISK_PREVIEW_SCREEN (WFall, Graph, ...), QUISK_PREVIEW_WIDTH/HEIGHT,
+#      QUISK_PREVIEW_DELAY (seconds), QUISK_PREVIEW_DIR (state files).
+here=$(cd "$(dirname "$0")/.." && pwd)
+export QUISK_UI_DIR="$here"
+export QUISK_PREVIEW_DIR="${QUISK_PREVIEW_DIR:-${TMPDIR:-/tmp}/quisk-ui-preview}"
+mkdir -p "$QUISK_PREVIEW_DIR"
+if [ -n "$1" ]; then
+  export QUISK_PREVIEW_SHOT="$(realpath "$1")"
+  export GDK_BACKEND=x11	# window capture needs X11 (XWayland is fine)
+fi
+cd "$HOME" || exit 1
+GTK_THEME="${GTK_THEME:-Adwaita:dark}" exec uv run quisk -c "$here/preview/preview_conf.py"
