@@ -2,7 +2,8 @@
 # Run a throwaway Quisk with the theme and fake signals; no radio needed.
 #   bin/quisk-preview                 interactive window
 #   bin/quisk-preview shot.png        screenshot after a few seconds, then exit
-# Env: QUISK_PREVIEW_SCREEN (WFall, Graph, ...), QUISK_PREVIEW_WIDTH/HEIGHT,
+# Env: QUISK_UI_THEME (panel, console), QUISK_PREVIEW_HL2=1 (HL2 widgets),
+#      QUISK_PREVIEW_TX (rx, tx), QUISK_PREVIEW_SCREEN (WFall, Graph, ...), QUISK_PREVIEW_WIDTH/HEIGHT,
 #      QUISK_PREVIEW_DELAY (seconds), QUISK_PREVIEW_DIR (state files).
 here=$(cd "$(dirname "$0")/.." && pwd)
 export QUISK_UI_DIR="$here"

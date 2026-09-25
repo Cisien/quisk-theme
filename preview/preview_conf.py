@@ -11,7 +11,7 @@ import _quisk as _QS
 
 _sys.path.insert(0, _os.environ['QUISK_UI_DIR'])
 import quisk_ui as _quisk_ui
-_quisk_ui.install(globals())
+_quisk_ui.install(globals(), _os.environ.get('QUISK_UI_THEME', 'panel'))
 
 _out = _os.environ['QUISK_PREVIEW_DIR']
 settings_file_path = _os.path.join(_out, 'quisk_settings.json')
@@ -59,6 +59,32 @@ def _fake_smeter():
 
 _QS.get_graph = _fake_graph
 _QS.get_smeter = _fake_smeter
+
+# QUISK_PREVIEW_HL2=1 loads the real Hermes-Lite 2 widgets file (PS, ATU, LNA,
+# temperature/power readouts) on the dummy hardware, with its hardware calls stubbed.
+if _os.environ.get('QUISK_PREVIEW_HL2'):
+  import importlib.util as _ilu
+  import quisk_hardware_model as _qhm
+  _qhm.Hardware.ChangeLNA = lambda self, value: None
+  _qhm.Hardware.InterpolatePower = lambda self, x: x * 0.001
+  _qhm.Hardware.power_interpolator = True
+  _spec = _ilu.spec_from_file_location('hl2_widgets', _os.path.join(_os.path.dirname(_QS.__file__), 'hermes', 'quisk_widgets.py'))
+  quisk_widgets = _ilu.module_from_spec(_spec)
+  _spec.loader.exec_module(quisk_widgets)
+
+# QUISK_PREVIEW_TX=rx shows the power/SWR gauges idle; =tx fakes transmitting.
+_tx = _os.environ.get('QUISK_PREVIEW_TX')
+if _tx:
+  import quisk_ui.gauges as _gauges
+  def _fake_tx(app):
+    if _tx != 'tx':
+      return (0.0, None)
+    t = _time.time() - _t0
+    return (3.6 + 1.1 * _math.sin(t * 2.3), 1.38 + 0.12 * _math.sin(t * 0.9))
+  _gauges.read_tx = _fake_tx
+  _gauges.available = lambda app: True
+  if _tx == 'tx':
+    _QS.is_key_down = lambda: 1
 
 # ---- optional screenshot, then exit
 def _grab():

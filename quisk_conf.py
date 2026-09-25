@@ -7,9 +7,10 @@
 import sys as _sys
 
 _QUISK_UI_DIR = '/home/cisien/src/quisk-ui'
+_THEME = 'console'		# 'panel' (stock layout, restyled) or 'console' (new layout)
 
 if _QUISK_UI_DIR not in _sys.path:
   _sys.path.insert(0, _QUISK_UI_DIR)
 
 import quisk_ui as _quisk_ui
-_quisk_ui.install(globals())
+_quisk_ui.install(globals(), _THEME)

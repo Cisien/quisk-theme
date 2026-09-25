@@ -102,7 +102,7 @@ def _make_btn_label(qw):
     x = (width - tw) // 2
     y = (height - th) // 2 - 1
     for part in qw.re.split('(' + u'●' + ')', label):
-      dc.SetTextForeground(P['red'] if part == u'●' and self.IsEnabled() else text_color)
+      dc.SetTextForeground(P['tx'] if part == u'●' and self.IsEnabled() else text_color)
       scut = part.split(self.char_shortcut, 1) if self.char_shortcut else [part]
       if len(scut) == 2:
         dc.DrawText(scut[0], x, y)
@@ -148,8 +148,12 @@ def _bitmap_btn_bezel(self, dc, x1, y1, x2, y2):
 
 # ---------------------------------------------------------------- frequency display
 
+FREQ_SCALE = 1.0	# layouts can ask for a taller frequency display
+
+
 def _make_freq_init(orig):
   def __init__(self, frame, width, height):
+    height = int(height * FREQ_SCALE)
     orig(self, frame, width, height)
     # Same fitting loop as Quisk, but with a monospaced face so digits don't
     # jitter as they change.  GetIndex() measures with this same font, so
@@ -247,8 +251,10 @@ def _make_text_paint(qw):
 
 
 def _draw_smeter(self, dc, gc, width, height, s_units):
-  # Segmented bar on the left, numeric readout on the right.
-  font = wx.Font(max(7, height * 4 // 10), wx.FONTFAMILY_MODERN, wx.FONTSTYLE_NORMAL,
+  # Segmented bar on the left, numeric readout on the right.  Tall meters
+  # also get an S-unit scale under the bar.
+  scaled = height >= 44
+  font = wx.Font(min(18, max(7, height * 4 // 10)), wx.FONTFAMILY_MODERN, wx.FONTSTYLE_NORMAL,
       wx.FONTWEIGHT_MEDIUM, False, theme.FONT_MONO)
   dc.SetFont(font)
   if s_units >= 9.5:
@@ -256,10 +262,14 @@ def _draw_smeter(self, dc, gc, width, height, s_units):
   else:
     text = 'S%d' % int(s_units + 0.5)
   tw, th = dc.GetTextExtent('S9+60')
-  bar_x0 = 8
-  bar_x1 = width - tw - 16
-  bar_h = max(4, height - 12)
-  bar_y = (height - bar_h) // 2
+  bar_x0 = 10
+  bar_x1 = width - tw - 20
+  if scaled:
+    bar_h = max(6, height * 3 // 10)
+    bar_y = height * 2 // 10
+  else:
+    bar_h = max(4, height - 12)
+    bar_y = (height - bar_h) // 2
   seg_w, gap = 3, 1
   nseg = max(1, (bar_x1 - bar_x0) // (seg_w + gap))
   lit = int(nseg * min(s_units, S_MAX) / S_MAX + 0.5)
@@ -267,14 +277,27 @@ def _draw_smeter(self, dc, gc, width, height, s_units):
   s9_20 = nseg * 12.33 / S_MAX
   gc.SetPen(wx.TRANSPARENT_PEN)
   for i in range(nseg):
-    color = P['cyan'] if i < s9 else (P['amber'] if i < s9_20 else P['red'])
+    color = P['signal'] if i < s9 else (P['accent'] if i < s9_20 else P['tx'])
     gc.SetBrush(wx.Brush(color if i < lit else _alpha(color, 38)))
     gc.DrawRectangle(bar_x0 + i * (seg_w + gap), bar_y, seg_w, bar_h)
+  if scaled:
+    small = wx.Font(max(7, height // 7), wx.FONTFAMILY_MODERN, wx.FONTSTYLE_NORMAL,
+        wx.FONTWEIGHT_NORMAL, False, theme.FONT_MONO)
+    span = (nseg * (seg_w + gap)) / S_MAX
+    for units, label in ((1, '1'), (3, '3'), (5, '5'), (7, '7'), (9, '9'),
+                         (9 + 20 / 6.0, '+20'), (9 + 40 / 6.0, '+40'), (S_MAX, '+60')):
+      x = bar_x0 + units * span
+      color = P['text_dim'] if units <= 9 else P['tx']
+      gc.SetPen(wx.Pen(color, 1))
+      gc.StrokeLine(x - 0.5, bar_y + bar_h + 2, x - 0.5, bar_y + bar_h + 5)
+      gc.SetFont(small, wx.Colour(color))
+      lw, lh = gc.GetTextExtent(label)
+      gc.DrawText(label, min(x - lw / 2, bar_x1 - lw), bar_y + bar_h + 6)
   gc.Flush()
   del gc
   dc.SetTextForeground(P['text'])
   w, h = dc.GetTextExtent(text)
-  dc.DrawText(text, width - w - 8, (height - h) // 2)
+  dc.DrawText(text, width - w - 10, (height - h) // 2)
 
 
 def _make_new_smeter(orig):
@@ -293,7 +316,7 @@ def _make_graph_paint(qk):
     width, height = self.GetClientSize()
     gc = wx.GraphicsContext.Create(dc)
     gc.SetPen(wx.TRANSPARENT_PEN)
-    gc.SetBrush(gc.CreateLinearGradientBrush(0, 0, 0, height, wx.Colour(P['inset']), wx.Colour('#0b1017')))
+    gc.SetBrush(gc.CreateLinearGradientBrush(0, 0, 0, height, wx.Colour(P['inset']), _lighten(P['inset'], 5)))
     gc.DrawRectangle(0, 0, width, height)
     # Horizontal dB grid
     gc.SetPen(wx.Pen(P['grid'], 1))
@@ -310,7 +333,7 @@ def _make_graph_paint(qk):
       path.CloseSubpath()
       top = min(y for x, y in self.line)
       gc.SetPen(wx.TRANSPARENT_PEN)
-      gc.SetBrush(gc.CreateLinearGradientBrush(0, top, 0, height, _alpha(P['cyan'], 90), _alpha(P['cyan'], 6)))
+      gc.SetBrush(gc.CreateLinearGradientBrush(0, top, 0, height, _alpha(P['signal'], 90), _alpha(P['signal'], 6)))
       gc.FillPath(path)
       line = gc.CreatePath()
       line.MoveToPoint(*self.line[0])
@@ -322,7 +345,7 @@ def _make_graph_paint(qk):
     # Messages
     y = 4
     for text, color, show in ((self.display_text, qk.conf.color_graph_msg_fg, bool(self.display_text)),
-                              (' Tx Inhibit ', P['red'], qk.application.tx_inhibit)):
+                              (' Tx Inhibit ', P['tx'], qk.application.tx_inhibit)):
       if not show:
         continue
       gc.SetFont(self.font, wx.Colour(color))
@@ -341,9 +364,9 @@ def _draw_passband(self, gc):
   h = self.height
   def band(x, w):
     gc.SetPen(wx.TRANSPARENT_PEN)
-    gc.SetBrush(wx.Brush(_alpha(P['cyan'], 26)))
+    gc.SetBrush(wx.Brush(_alpha(P['signal'], 26)))
     gc.DrawRectangle(x, 0, w, h)
-    gc.SetPen(wx.Pen(_alpha(P['cyan'], 70), 1))
+    gc.SetPen(wx.Pen(_alpha(P['signal'], 70), 1))
     gc.StrokeLine(x + 0.5, 0, x + 0.5, h)
     gc.StrokeLine(x + w - 0.5, 0, x + w - 0.5, h)
   if self.tune_rx:		# split: separate Rx and Tx
@@ -351,13 +374,13 @@ def _draw_passband(self, gc):
     band(self.tune_tx + x, w)
     x, w, rit = parent.GetFilterDisplayXWR(rx_filters=True)
     band(self.tune_rx + rit + x, w)
-    gc.SetPen(wx.Pen(P['green'], 1))
+    gc.SetPen(wx.Pen(P['ok'], 1))
     gc.StrokeLine(self.tune_rx + 0.5, 0, self.tune_rx + 0.5, h)
-    tune_color = P['red']
+    tune_color = P['tx']
   else:
     x, w, rit = parent.GetFilterDisplayXWR(rx_filters=True)
     band(self.tune_tx + rit + x, w)
-    tune_color = P['amber']
+    tune_color = P['accent']
   gc.SetPen(wx.Pen(tune_color, 1))
   gc.StrokeLine(self.tune_tx + 0.5, 0, self.tune_tx + 0.5, h)
 
@@ -423,9 +446,10 @@ def _make_update_conf(orig, conf):
 _installed = False
 
 
-def install(conf_globals=None):
-  """Apply the theme.  Call from the Quisk config file with globals()."""
+def install(conf_globals=None, theme_name='panel'):
+  """Apply a theme from theme.THEMES.  Call from the Quisk config file with globals()."""
   global _installed
+  theme.select(theme_name)
   if conf_globals is not None:
     conf_globals.update(theme.conf_values())
   if _installed:
@@ -457,3 +481,10 @@ def install(conf_globals=None):
 
   cfg.Configuration.UpdateConf = _make_update_conf(cfg.Configuration.UpdateConf, conf)
   cfg.Configuration.UpdateGlobals = _make_update_globals(cfg.Configuration.UpdateGlobals, qw)
+
+  from . import gtk_css
+  gtk_css.apply()
+
+  if theme.LAYOUT == 'console':
+    from . import layout_console
+    layout_console.install(qw, qk, cfg, conf)
