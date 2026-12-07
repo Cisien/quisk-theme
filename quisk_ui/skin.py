@@ -53,9 +53,18 @@ def _find_module(*names):
   Quisk is imported both as a package (quisk.quisk) and with its directory on
   sys.path (quisk_widgets, configure), so look modules up by content.
   """
+  # Several modules can expose the same names: when Quisk runs from source,
+  # quisk.py is __main__ and does "from quisk_widgets import *", so __main__ has
+  # copies of the classes but not the runtime globals (button_uline_font,
+  # application, ...) that quisk_widgets sets later.  Prefer the module that
+  # actually defines the first name.
   for mod in list(sys.modules.values()):
-    if mod is not None and all(hasattr(mod, n) for n in names):
-      return mod
+    if mod is None or not all(hasattr(mod, n) for n in names):
+      continue
+    home = sys.modules.get(getattr(getattr(mod, names[0]), '__module__', None))
+    if home is not None and all(hasattr(home, n) for n in names):
+      return home
+    return mod
   raise ImportError("Quisk module with %s not loaded" % (names,))
 
 
